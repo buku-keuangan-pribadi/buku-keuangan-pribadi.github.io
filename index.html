@@ -158,7 +158,7 @@ main{position:relative}
 
 
 <div id="laporan" hidden><select id="lb" aria-label="Pilih bulan"></select><div id="lap"></div></div>
-<div id="setting" hidden><h3>Profil</h3><button id="pemilik"></button><h3>Keamanan</h3><button id="aturPin" class="lebar"></button><h3>Cadangan data</h3><p class="meta" id="kapan"></p><div class="dua cad">
+<div id="setting" hidden><h3>Profil</h3><button id="pemilik"></button><h3>Notifikasi</h3><button id="izin" class="lebar">Aktifkan notifikasi jatuh tempo</button><p class="meta" id="statusIzin">Notifikasi muncul saat aplikasi dibuka, maksimal sekali sehari.</p><h3>Keamanan</h3><button id="aturPin" class="lebar"></button><h3>Cadangan data</h3><p class="meta" id="kapan"></p><div class="dua cad">
 <button id="exp">Simpan cadangan</button>
 <label class="btn">Pulihkan cadangan<input type="file" id="imp" accept=".json" hidden></label>
 </div></div>
@@ -246,12 +246,12 @@ function render(){
     <h3>${esc(x.nama)}</h3>
     <div class="meta">${tgl(x.tanggal)}, ${esc(x.tempat)}</div>
     ${x.items?`<div class="rinci">${x.items.map(i=>`<div><span>${esc(i.n)}<small>${Number(i.q||1)} × ${rp(i.h)}</small></span><b>${rp((i.q||1)*i.h)}</b></div>`).join('')}</div>`:`<div>${esc(x.item)}</div>`}
-    ${arah&&!tab&&x.tempo?`<div class="${selisih(x.tempo)<=3?'out':'meta'}">Jatuh tempo ${tgl(x.tempo)} (${selisih(x.tempo)<0?'lewat '+(-selisih(x.tempo))+' hari':selisih(x.tempo)?selisih(x.tempo)+' hari lagi':'hari ini'})</div>`:''}
+    ${arah&&!tab&&x.tempo?`<div class="${selisih(x.tempo)<=5?'out':'meta'}">Jatuh tempo ${tgl(x.tempo)} (${selisih(x.tempo)<0?'lewat '+(-selisih(x.tempo))+' hari':selisih(x.tempo)?selisih(x.tempo)+' hari lagi':'hari ini'})</div><button data-a="kal">Ingatkan di kalender</button>`:''}
     <div class="sisa">${tab?'Lunas '+rp(x.jumlah):'Sisa '+rp(sisa(x))}</div>
     <div class="meta">Hutang ${rp(x.jumlah)}, sudah dibayar ${rp(paid(x))}</div>
     ${x.bayar.map(b=>`<div class="meta">${tgl(b.t)}: bayar ${rp(b.n)}</div>`).join('')}
     ${foto(x.foto)?`<img src="${esc(x.foto)}" alt="Foto nota" data-a="foto">`:''}
-    <div class="row">${tab?'':'<button class="primary" data-a="lunas">Sudah bayar</button><button data-a="cicil">Cicil</button>'}${!arah&&!data.some(d=>d.id===x.id+'-pinjam')?'<button data-a="catat">Potong dari bank</button>':''}${arah&&!tab?'<button data-a="tempo">Jatuh tempo</button>':''}<button data-a="edit">Edit</button><button data-a="hapus">Hapus</button></div>
+    <div class="row">${tab?'':'<button class="primary" data-a="lunas">Sudah bayar</button><button data-a="cicil">Cicil</button>'}${!arah&&!data.some(d=>d.id===x.id+'-pinjam')?'<button data-a="catat">Potong dari bank</button>':''}${arah&&!tab&&!x.tempo?'<button data-a="tempo">Jatuh tempo</button>':''}<button data-a="edit">Edit</button><button data-a="hapus">Hapus</button></div>
   </article>`).join('')||`<p class="meta">${q||pilih?'Tidak ada yang cocok.':tab?'Belum ada hutang yang lunas.':'Belum ada hutang. Tekan "Catat hutang" untuk mulai.'}</p>`;
 }
 function open(html,onOk,label='Simpan'){
@@ -349,10 +349,11 @@ $('list').onclick=e=>{
     open(`<h3>Edit hutang</h3>
     <label ${arah?'hidden':''}>Nama<input name="nama" value="${esc(x.nama)}" required></label>
     <label>Tanggal<input type="date" name="tanggal" value="${esc(x.tanggal)}" required></label>
+    ${arah?`<label>Jatuh tempo (opsional)<input type="date" name="tempo" value="${esc(x.tempo||'')}"></label>`:''}
     <label>Tempat/Outlet<input name="tempat" value="${esc(x.tempat)}" required></label>
     <div id="items"></div><button type="button" id="plus">+ Tambah item</button><p class="sisa" id="jml"></p><p id="err"></p>`,async f=>{
       const items=[...f.querySelectorAll('.it')].map(r=>({n:r.querySelector('.nm').value.trim(),q:Number(r.querySelector('.q').value),h:Number(r.querySelector('.h').value)}));
-      const y={...x,nama:f.elements.nama.value.trim(),tanggal:f.elements.tanggal.value,tempat:f.elements.tempat.value.trim(),items,item:items.map(i=>i.n).join(', '),jumlah:hitung()};
+      const y={...x,nama:f.elements.nama.value.trim(),tanggal:f.elements.tanggal.value,tempat:f.elements.tempat.value.trim(),items,item:items.map(i=>i.n).join(', '),jumlah:hitung(),tempo:f.elements.tempo?f.elements.tempo.value:x.tempo||''};
       if(y.jumlah<paid(x)){$('err').textContent='Total tidak boleh kurang dari yang sudah dibayar, '+rp(paid(x))+'.';return}
       const p=data.find(d=>d.id===x.id+'-pinjam');
       if(await save(s=>{s.put(y);if(p)s.put({...p,jumlah:y.jumlah,tanggal:y.tanggal,ket:'Dipinjamkan ke '+y.nama})}))dlg.close();
@@ -363,6 +364,11 @@ $('list').onclick=e=>{
       r.querySelector('.nm').value=i.n;r.querySelector('.q').value=i.q||1;r.querySelector('.h').value=i.h;
     });
     total();
+  }
+  if(a==='kal'){
+    const tg=x.tempo.replace(/-/g,''), aman=s=>String(s).replace(/[\\;,]/g,' ').replace(/\s+/g,' ');
+    const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BukuKeuangan//ID','BEGIN:VEVENT','UID:'+x.id+'@bukukeuangan','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART;VALUE=DATE:'+tg,'SUMMARY:'+aman('Jatuh tempo hutang '+x.tempat),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+aman('H-5 hutang '+x.tempat),'TRIGGER:-P4DT15H','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+    const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));l.download='jatuh-tempo.ics';l.click();
   }
   if(a==='hapus')open(`<p>Hapus catatan ${esc(x.nama)}? Data tidak bisa dikembalikan.</p>`,async()=>{if(await save(s=>{s.delete(x.id);if(!x.bayar.length)s.delete(x.id+'-pinjam')}))dlg.close()},'Ya, hapus');
 };
@@ -595,11 +601,21 @@ const menu=n=>{
 [0,1,2,3,4,5].forEach(i=>$('m'+i).onclick=()=>menu(i));
 const baca=()=>{try{return Number(localStorage.getItem('cadTerakhir'))||0}catch(e){return 0}};
 const selisih=t=>Math.round((new Date(t+'T00:00')-new Date(today()+'T00:00'))/864e5);
+async function beriTahu(n){
+  if(!n||!('Notification' in window)||Notification.permission!=='granted'||ambil('notif')===today())return;
+  try{localStorage.setItem('notif',today())}catch(e){}
+  const isi={body:n+' hutang jatuh tempo dalam 5 hari atau sudah lewat.',icon:'icon-192.png'};
+  try{
+    const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
+    r?r.showNotification('Buku Keuangan',isi):new Notification('Buku Keuangan',isi);
+  }catch(e){}
+}
 function ingatkan(){
   const t=baca(), hari=Math.floor((Date.now()-t)/864e5);
-  const dekat=data.filter(x=>!x.kas&&milikArah(x)==='saya'&&x.tempo&&sisa(x)>0&&selisih(x.tempo)<=3).length;
+  const dekat=data.filter(x=>!x.kas&&milikArah(x)==='saya'&&x.tempo&&sisa(x)>0&&selisih(x.tempo)<=5).length;
+  beriTahu(dekat);
   $('kapan').textContent=t?'Cadangan terakhir: '+new Date(t).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):'Belum pernah cadangan di perangkat ini.';
-  $('ingat').innerHTML=(dekat?`<div class="awas">${dekat} hutang jatuh tempo dalam 3 hari atau sudah lewat.</div>`:'')
+  $('ingat').innerHTML=(dekat?`<div class="awas">${dekat} hutang jatuh tempo dalam 5 hari atau sudah lewat.</div>`:'')
     +(data.length&&(!t||hari>=7)?`<div class="awas">${t?'Sudah '+hari+' hari':'Anda belum pernah'} simpan cadangan.<button id="cadKini">Cadangkan</button></div>`:'');
 }
 $('ingat').onclick=e=>{if(e.target.id==='cadKini')$('exp').click()};
@@ -698,6 +714,13 @@ $('aturPin').onclick=()=>{
   });
 };
 labelPin();
+$('izin').onclick=async()=>{
+  const s=$('statusIzin');
+  if(!('Notification' in window)){s.textContent='Perangkat ini tidak mendukung. Di iPhone, buka lewat ikon di layar utama.';return}
+  const hasil=await Notification.requestPermission();
+  s.textContent=hasil==='granted'?'Notifikasi aktif. Muncul saat aplikasi dibuka.':'Izin ditolak. Ubah lewat pengaturan HP.';
+  ingatkan();
+};
 kunci();
 try{
   const r=indexedDB.open('bukuHutang',1);
