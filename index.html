@@ -142,6 +142,7 @@ main{position:relative}
 <select id="nama" aria-label="Filter nama"></select>
 <input id="cari" placeholder="Cari nama, tempat, atau item">
 <div id="list"></div>
+<div class="hal" id="hal2"><button data-h="-1">Sebelumnya</button><span id="info2"></span><button data-h="1">Berikutnya</button></div>
 </div>
 <div id="anggaran" hidden><div id="ang" class="box"><div id="rab"></div></div></div>
 <div id="tabungan" hidden>
@@ -233,7 +234,15 @@ function render(){
   const q=$('cari').value.toLowerCase();
   const items=milik.filter(x=>(sisa(x)===0)==!!tab && (x.nama+' '+x.tempat+' '+x.item).toLowerCase().includes(q))
     .sort((a,b)=>b.tanggal.localeCompare(a.tanggal));
-  $('list').innerHTML=items.map(x=>`<article class="${tab?'done':''}" data-id="${esc(x.id)}">
+  const k2=[arah,tab,pilih,q].join('|');
+  if(k2!==kunci2){hal2=1;kunci2=k2}
+  const maks2=Math.max(1,Math.ceil(items.length/20));
+  hal2=Math.min(Math.max(hal2,1),maks2);
+  $('hal2').hidden=maks2===1;
+  $('info2').textContent='Halaman '+hal2+' dari '+maks2;
+  $('hal2').firstElementChild.disabled=hal2===1;
+  $('hal2').lastElementChild.disabled=hal2===maks2;
+  $('list').innerHTML=items.slice((hal2-1)*20,hal2*20).map(x=>`<article class="${tab?'done':''}" data-id="${esc(x.id)}">
     <h3>${esc(x.nama)}</h3>
     <div class="meta">${tgl(x.tanggal)}, ${esc(x.tempat)}</div>
     ${x.items?`<div class="rinci">${x.items.map(i=>`<div><span>${esc(i.n)}<small>${Number(i.q||1)} × ${rp(i.h)}</small></span><b>${rp((i.q||1)*i.h)}</b></div>`).join('')}</div>`:`<div>${esc(x.item)}</div>`}
@@ -387,6 +396,7 @@ function cadanganSimpan(){
 }
 const nilai=x=>x.kas==='masuk'?Number(x.jumlah):-x.jumlah;
 let jenis='', hal=1, kunciHal='';
+let hal2=1, kunci2='';
 function renderKas(){
   renderAnggaran();
   const semua=data.filter(x=>x.kas==='masuk'||x.kas==='keluar'), saldo=new Map();
@@ -422,6 +432,10 @@ function renderKas(){
     }).join('')||'<p class="meta">Tidak ada catatan. Tekan "Catat uang" untuk menambah.</p>';
 }
 $('fb').onchange=renderKas;
+$('hal2').onclick=e=>{
+  if(!e.target.dataset.h)return;
+  hal2+=Number(e.target.dataset.h); render(); $('t0').scrollIntoView();
+};
 $('hal').onclick=e=>{
   if(!e.target.dataset.h)return;
   hal+=Number(e.target.dataset.h);
